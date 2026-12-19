@@ -32,6 +32,16 @@ export async function POST(req) {
     .limit(1)
     .maybeSingle();
 
+  // Dados fixos do responsavel tecnico/procurador (sempre o mesmo outorgado nas procuracoes da G4).
+  // Ver claude/HANDOFF-projetos-fv.md secao 1 — mantido em sincronia manualmente.
+  const OUTORGADO_FIXO = {
+    nome: "Tarick Meirelles Vidal",
+    titulo: "Técnico em Eletrotécnica (nunca Engenheiro/CREA)",
+    registro: "CFT 03032063060 (CRT-07)",
+    cpf: "030.320.630-60",
+    email: "equalizaenergia@gmail.com",
+  };
+
   const dados = {
     codigo: projeto.codigo,
     cliente_nome: projeto.cliente_nome,
@@ -39,6 +49,9 @@ export async function POST(req) {
     endereco: proposta?.cliente_endereco || null,
     kwp: proposta?.kwp || projeto.dados_projeto?.kwp || null,
     equipamentos: proposta?.equipamentos || null,
+    distribuidora: projeto.dados_projeto?.concessionaria || null,
+    integrador: projeto.dados_projeto?.integrador || null,
+    outorgado: tipo === "procuracao" ? OUTORGADO_FIXO : undefined,
     dados_projeto: projeto.dados_projeto,
     condicoes: projeto.condicoes,
   };
@@ -46,7 +59,7 @@ export async function POST(req) {
   const instrucao =
     tipo === "memorial"
       ? "Redija um RASCUNHO de memorial descritivo tecnico de microgeracao solar fotovoltaica em portugues, formato markdown, com secoes: Identificacao do titular, Dados da unidade consumidora, Sistema fotovoltaico proposto (modulos, inversor, potencia), Esquema de ligacao e protecoes (descricao textual, sem desenho), Verificacoes eletricas basicas, Observacoes finais. Use APENAS os dados fornecidos; onde faltar informacao, escreva literalmente [PENDENTE: <o que falta>]. Nao invente numero de ART/TRT, datas ou responsavel tecnico."
-      : "Redija um RASCUNHO de procuracao para protocolo de projeto de microgeracao solar junto a distribuidora de energia, em portugues, formato markdown. Use APENAS os dados fornecidos (outorgante = titular do projeto); onde faltar informacao (outorgado, validade, distribuidora), escreva [PENDENTE: <o que falta>].";
+      : "Redija um RASCUNHO de procuracao para protocolo de projeto de microgeracao solar junto a distribuidora de energia, em portugues, formato markdown. O outorgante e o titular do projeto (cliente_nome/cliente_cpf). O outorgado e EXATAMENTE a pessoa em dados.outorgado (nome, titulo, registro, CPF, e-mail) — use esses dados fornecidos, nunca escreva [PENDENTE] para o outorgado. Cite tambem o integrador responsavel (dados.integrador) quando presente. Onde faltar informacao do titular ou da distribuidora, escreva [PENDENTE: <o que falta>].";
 
   let textoGerado;
   try {
@@ -99,9 +112,13 @@ export async function POST(req) {
   await supabaseAdmin.from("timeline_eventos").insert({
     projeto_id,
     tipo: "mensagem",
-    autor: "IA",
+    autor: "Suporte G4",
     autor_tipo: "interno",
-    texto: `Documento gerado por IA: ${TITULOS[tipo]} — anexado para revisao.`,
+    texto:
+      tipo === "procuracao"
+        ? `Olá! Geramos automaticamente o rascunho da procuração deste projeto (anexo "${nomeArquivo}"). É um rascunho — confira os dados e aguarde a assinatura do cliente antes de protocolar.`
+        : `Documento gerado por IA: ${TITULOS[tipo]} — anexado para revisao.`,
+    lida: false,
   });
 
   return NextResponse.json({ ok: true, anexo });

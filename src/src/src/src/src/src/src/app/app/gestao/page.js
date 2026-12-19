@@ -553,3 +553,83 @@ function ModalUsuario({ empresas, projetos, preset, onClose, onSalvar, salvando 
     </div>
   );
 }
+
+// shortcut: tipos de campo duplicam TIPOS_CAMPO de app/projeto/[id]/ProjetoClient.js;
+// mantidos em sincronia manualmente para não acoplar esta página àquele componente de cliente.
+const TIPOS_CAMPO_CONDICAO = { texto: "Texto", data: "Data", simnao: "Sim/Não", arquivo: "Arquivo" };
+
+function EditorCampos({ etapa, onSalvar }) {
+  const [aberto, setAberto] = useState(false);
+  const [campos, setCampos] = useState(etapa.campos || []);
+  const [salvando, setSalvando] = useState(false);
+
+  function adicionar() {
+    setCampos((c) => [...c, { id: `campo_${Date.now()}`, label: "", tipo: "texto" }]);
+  }
+  function atualizar(id, patch) {
+    setCampos((c) => c.map((campo) => (campo.id === id ? { ...campo, ...patch } : campo)));
+  }
+  function remover(id) {
+    setCampos((c) => c.filter((campo) => campo.id !== id));
+  }
+  async function salvar() {
+    setSalvando(true);
+    await onSalvar(campos.filter((c) => c.label.trim()));
+    setSalvando(false);
+    setAberto(false);
+  }
+
+  if (!aberto) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        className="text-xs mt-2"
+        style={{ color: "var(--muted)" }}
+      >
+        {etapa.campos?.length ? `${etapa.campos.length} condição(ões) para avançar — editar` : "+ Adicionar condições para avançar"}
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-3 pt-3 space-y-2" style={{ borderTop: "1px solid var(--border)" }}>
+      {campos.map((c) => (
+        <div key={c.id} className="flex gap-2 items-center">
+          <input
+            placeholder="Nome do campo"
+            className="flex-1 p-1.5 rounded-lg border bg-transparent text-xs"
+            style={{ borderColor: "var(--border)" }}
+            value={c.label}
+            onChange={(e) => atualizar(c.id, { label: e.target.value })}
+          />
+          <select
+            className="p-1.5 rounded-lg border bg-transparent text-xs"
+            style={{ borderColor: "var(--border)" }}
+            value={c.tipo}
+            onChange={(e) => atualizar(c.id, { tipo: e.target.value })}
+          >
+            {Object.entries(TIPOS_CAMPO_CONDICAO).map(([valor, label]) => (
+              <option key={valor} value={valor} style={{ color: "#000" }}>{label}</option>
+            ))}
+          </select>
+          <button type="button" onClick={() => remover(c.id)} className="text-xs px-2" style={{ color: "#f87171" }}>
+            Remover
+          </button>
+        </div>
+      ))}
+      <div className="flex gap-3 pt-1">
+        <button type="button" onClick={adicionar} className="text-xs" style={{ color: "var(--muted)" }}>
+          + Campo
+        </button>
+        <div className="flex-1" />
+        <button type="button" onClick={() => setAberto(false)} className="text-xs px-3 py-1 rounded-lg border" style={{ borderColor: "var(--border)" }}>
+          Cancelar
+        </button>
+        <button type="button" onClick={salvar} disabled={salvando} className="text-xs px-3 py-1 rounded-lg btn-accent font-semibold">
+          {salvando ? "Salvando..." : "Salvar"}
+        </button>
+      </div>
+    </div>
+  );
+}
